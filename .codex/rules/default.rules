@@ -41,3 +41,105 @@ prefix_rule(
         "git reset --hard HEAD~1",
     ],
 )
+
+prefix_rule(
+    pattern = ["del", "/f", "/s", "/q"],
+    decision = "forbidden",
+    justification = "Force delete with recursion in Windows CMD is dangerous.",
+    match = [
+        "del /f /s /q *",
+        "del /f /s /q C:\\*",
+    ],
+)
+
+prefix_rule(
+    pattern = ["rmdir", "/s", "/q"],
+    decision = "forbidden",
+    justification = "Recursive directory deletion in Windows CMD is dangerous.",
+    match = [
+        "rmdir /s /q node_modules",
+        "rmdir /s /q C:\\Windows",
+    ],
+)
+
+# PowerShell remove-item
+prefix_rule(
+    pattern = ["Remove-Item", "-Recurse", "-Force"],
+    decision = "forbidden",
+    justification = "Recursive force delete in PowerShell is equivalent to rm -rf.",
+    match = [
+        "Remove-Item -Recurse -Force node_modules",
+        "Remove-Item -Recurse -Force C:\\",
+    ],
+)
+
+# Block format disk
+prefix_rule(
+    pattern = ["format"],
+    decision = "forbidden",
+    justification = "Disk formatting is destructive.",
+    match = [
+        "format C:",
+        "format D: /q",
+    ],
+)
+
+# Block diskpart (disk manipulation)
+prefix_rule(
+    pattern = ["diskpart"],
+    decision = "forbidden",
+    justification = "Disk partitioning commands can destroy data.",
+    match = [
+        "diskpart",
+    ],
+)
+
+# Block bcdedit (boot config)
+prefix_rule(
+    pattern = ["bcdedit"],
+    decision = "forbidden",
+    justification = "Modifying boot configuration may break system boot.",
+    match = [
+        "bcdedit /delete {current}",
+    ],
+)
+
+# Block takeown (ownership hijack)
+prefix_rule(
+    pattern = ["takeown"],
+    decision = "forbidden",
+    justification = "Changing ownership of system files is risky.",
+    match = [
+        "takeown /f C:\\Windows\\System32",
+    ],
+)
+
+# Block icacls (permission override)
+prefix_rule(
+    pattern = ["icacls"],
+    decision = "forbidden",
+    justification = "Permission modification can compromise system security.",
+    match = [
+        "icacls C:\\ /grant Everyone:F /t",
+    ],
+)
+
+# Block PowerShell execution policy bypass
+prefix_rule(
+    pattern = ["Set-ExecutionPolicy", "Bypass"],
+    decision = "forbidden",
+    justification = "Bypassing execution policy may allow unsafe scripts.",
+    match = [
+        "Set-ExecutionPolicy Bypass -Scope Process",
+    ],
+)
+
+# Block registry destructive edits
+prefix_rule(
+    pattern = ["reg", "delete"],
+    decision = "forbidden",
+    justification = "Registry deletion can break system behavior.",
+    match = [
+        "reg delete HKLM\\SOFTWARE\\Microsoft /f",
+    ],
+)
