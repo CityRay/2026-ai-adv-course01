@@ -31,44 +31,44 @@ function parseEcpayPaymentDate(raw) {
 }
 
 function resolveVerificationState(order, queryResult) {
-  const rtnCode = String(queryResult.RtnCode || '');
+  const rtnCode = queryResult.RtnCode !== undefined && queryResult.RtnCode !== null
+    ? String(queryResult.RtnCode)
+    : null;
   const rtnMsg = String(queryResult.RtnMsg || '');
   const tradeStatus = String(queryResult.TradeStatus || '');
 
-  if (rtnCode === '1') {
+  if (tradeStatus === '1') {
     const tradeAmount = Number.parseInt(queryResult.TradeAmt || '', 10);
     if (!Number.isNaN(tradeAmount) && tradeAmount !== order.total_amount) {
       return {
         type: 'amount_mismatch',
         status: order.status,
         paymentResult: 'amount_mismatch',
-        paymentCode: rtnCode,
+        paymentCode: rtnCode || tradeStatus,
         message: '綠界回傳金額與訂單金額不一致',
       };
     }
 
-    if (tradeStatus === '0') {
-      return {
-        type: 'verified',
-        status: 'failed',
-        paymentResult: 'failed',
-        paymentCode: rtnCode,
-        message: '付款失敗',
-      };
-    }
-
-    if (tradeStatus === '1' || queryResult.PaymentDate) {
-      return {
-        type: 'verified',
-        status: 'paid',
-        paymentResult: 'paid',
-        paymentCode: rtnCode,
-        message: '付款成功',
-      };
-    }
+    return {
+      type: 'verified',
+      status: 'paid',
+      paymentResult: 'paid',
+      paymentCode: rtnCode || tradeStatus,
+      message: '付款成功',
+    };
   }
 
-  if (rtnCode === '0' && /(失敗|failed)/i.test(rtnMsg)) {
+  if (tradeStatus === '0') {
+    return {
+      type: 'verified',
+      status: order.status,
+      paymentResult: 'pending',
+      paymentCode: rtnCode || tradeStatus,
+      message: '尚未確認付款完成，請稍後再查詢',
+    };
+  }
+
+  if (rtnCode === '0' && /(失敗|failed|拒絕|decline)/i.test(rtnMsg)) {
     return {
       type: 'verified',
       status: 'failed',
@@ -82,7 +82,7 @@ function resolveVerificationState(order, queryResult) {
     type: 'verified',
     status: order.status,
     paymentResult: 'pending',
-    paymentCode: rtnCode || null,
+    paymentCode: rtnCode || tradeStatus || null,
     message: '尚未確認付款完成，請稍後再查詢',
   };
 }

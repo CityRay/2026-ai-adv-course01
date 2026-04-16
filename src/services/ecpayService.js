@@ -114,7 +114,7 @@ function createAioCheckoutPayload({ order, items }) {
     ItemName: buildItemName(items),
     ReturnURL: returnUrl,
     ClientBackURL: `${storeBaseUrl}/orders/${order.id}?payment=returned`,
-    ChoosePayment: 'Credit',
+    ChoosePayment: 'ALL',
     EncryptType: '1',
   };
 

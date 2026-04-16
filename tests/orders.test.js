@@ -135,6 +135,7 @@ describe('Orders API', () => {
     expect(res.body.data).toHaveProperty('method', 'POST');
     expect(res.body.data).toHaveProperty('action');
     expect(res.body.data).toHaveProperty('fields');
+    expect(res.body.data.fields).toHaveProperty('ChoosePayment', 'ALL');
     expect(res.body.data.fields).toHaveProperty('MerchantTradeNo');
     expect(res.body.data.fields).toHaveProperty('CheckMacValue');
 
@@ -146,8 +147,6 @@ describe('Orders API', () => {
       ok: true,
       status: 200,
       text: async () => [
-        'RtnCode=1',
-        'RtnMsg=paid',
         `MerchantTradeNo=${merchantTradeNo}`,
         'TradeNo=ECPAYTRADE12345',
         `TradeAmt=${orderTotalAmount}`,
