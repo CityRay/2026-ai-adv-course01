@@ -78,7 +78,7 @@
 | `authRoutes.js` | 註冊、登入、個人資料查詢 |
 | `productRoutes.js` | 前台商品列表與商品詳情 |
 | `cartRoutes.js` | 購物車 CRUD（雙模式認證：JWT 或 Session） |
-| `orderRoutes.js` | 會員訂單建立、列表、詳情、模擬付款 |
+| `orderRoutes.js` | 會員訂單建立、列表、詳情、綠界付款發起與查詢 |
 | `adminProductRoutes.js` | 後台商品 CRUD（需 admin） |
 | `adminOrderRoutes.js` | 後台訂單列表/篩選/詳情（需 admin） |
 | `pageRoutes.js` | 前台與後台頁面路由（回 EJS layout） |
@@ -100,7 +100,7 @@
 | `checkout.js` | 結帳頁：表單驗證、送出訂單 |
 | `login.js` | 登入/註冊雙 tab 表單 |
 | `orders.js` | 我的訂單列表 |
-| `order-detail.js` | 訂單詳情 + 模擬付款按鈕 |
+| `order-detail.js` | 訂單詳情 + 綠界付款導流 + 主動查詢 |
 | `admin-products.js` | 後台商品列表、modal 新增/編輯、刪除 |
 | `admin-orders.js` | 後台訂單列表、狀態篩選、詳情 modal |
 
@@ -175,7 +175,8 @@
 | POST | `/api/orders` | `orderRoutes.js` | JWT | 由購物車建單 |
 | GET | `/api/orders` | `orderRoutes.js` | JWT | 自己的訂單列表 |
 | GET | `/api/orders/:id` | `orderRoutes.js` | JWT | 自己的訂單詳情 |
-| PATCH | `/api/orders/:id/pay` | `orderRoutes.js` | JWT | 模擬付款 success/fail |
+| POST | `/api/orders/:id/payment/ecpay/initiate` | `orderRoutes.js` | JWT | 建立綠界付款參數 |
+| POST | `/api/orders/:id/payment/ecpay/verify` | `orderRoutes.js` | JWT | 主動查詢綠界付款結果 |
 | GET | `/api/admin/products` | `adminProductRoutes.js` | JWT + Admin | 後台商品列表 |
 | POST | `/api/admin/products` | `adminProductRoutes.js` | JWT + Admin | 新增商品 |
 | PUT | `/api/admin/products/:id` | `adminProductRoutes.js` | JWT + Admin | 更新商品 |
@@ -342,9 +343,10 @@
   - 清空該使用者 `cart_items`
 4. 全部成功後才 commit，回傳訂單摘要。
 
-### 9.3 付款流程（目前為模擬）
-1. 訂單詳情頁按「付款成功/失敗」。
-2. `PATCH /api/orders/:id/pay` with `{ action: 'success' | 'fail' }`。
+### 9.3 綠界付款流程（本地主動查詢）
+1. 訂單詳情頁呼叫 `POST /api/orders/:id/payment/ecpay/initiate` 取得 AIO form 參數並導轉綠界。
+2. 使用者付款後由 `ClientBackURL` 返回訂單頁。
+3. 前端呼叫 `POST /api/orders/:id/payment/ecpay/verify`，由後端向綠界 QueryTradeInfo 查詢並更新狀態。
 3. 僅 `pending` 可轉狀態；成功 -> `paid`，失敗 -> `failed`。
 
 ### 9.4 後台查詢流程
@@ -356,8 +358,8 @@
 
 ## 10. 金流與第三方整合現況
 ### 10.1 金流現況
-- 目前無對外金流 SDK 呼叫，僅提供 `/api/orders/:id/pay` 模擬狀態轉換。
-- `.env.example` 已預留 `ECPAY_*` 變數，表示專案結構預期可擴充到 ECPay，但現階段程式碼未使用。
+- 已串接綠界 AIO（信用卡），並以本地主動查詢流程替代 Server Notify。
+- 付款查詢依賴 `.env` 中的 `ECPAY_*` 參數與 `ECPAY_RETURN_URL`。
 
 ### 10.2 第三方資源
 - 商品圖主要使用 Unsplash URL（seed data 與前端 fallback 圖）。

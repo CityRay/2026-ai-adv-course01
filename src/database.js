@@ -52,6 +52,13 @@ function initializeDatabase() {
       recipient_address TEXT NOT NULL,
       total_amount INTEGER NOT NULL,
       status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'paid', 'failed')),
+      payment_provider TEXT,
+      merchant_trade_no TEXT UNIQUE,
+      ecpay_trade_no TEXT,
+      paid_at TEXT,
+      payment_last_query_at TEXT,
+      payment_last_result TEXT,
+      payment_last_code TEXT,
 
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       FOREIGN KEY (user_id) REFERENCES users(id)
@@ -68,9 +75,39 @@ function initializeDatabase() {
     );
   `);
 
+  migrateOrderPaymentColumns();
+
   // Seed data
   seedAdminUser();
   seedProducts();
+}
+
+function migrateOrderPaymentColumns() {
+  const existingColumns = new Set(
+    db.prepare('PRAGMA table_info(orders)').all().map((column) => column.name)
+  );
+
+  const requiredColumns = [
+    ['payment_provider', 'TEXT'],
+    ['merchant_trade_no', 'TEXT'],
+    ['ecpay_trade_no', 'TEXT'],
+    ['paid_at', 'TEXT'],
+    ['payment_last_query_at', 'TEXT'],
+    ['payment_last_result', 'TEXT'],
+    ['payment_last_code', 'TEXT'],
+  ];
+
+  for (const [name, definition] of requiredColumns) {
+    if (!existingColumns.has(name)) {
+      db.prepare(`ALTER TABLE orders ADD COLUMN ${name} ${definition}`).run();
+    }
+  }
+
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_merchant_trade_no
+    ON orders(merchant_trade_no)
+    WHERE merchant_trade_no IS NOT NULL
+  `);
 }
 
 function seedAdminUser() {

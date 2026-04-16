@@ -122,12 +122,12 @@
 
 ---
 
-## 4. 訂單建立與付款模擬
-**狀態：已完成（付款為模擬）**
+## 4. 訂單建立與綠界付款（本地主動查詢）
+**狀態：已完成**
 
 ### 功能行為描述
 登入會員可從購物車建立訂單，系統在 transaction 內一次完成建單、明細寫入、扣庫存與清空購物車。  
-付款流程目前為模擬 API：以 `action=success/fail` 更新訂單狀態。
+付款流程已串接綠界 AIO（信用卡一次付清）：先建立綠界付款參數並導轉付款頁，再由前端呼叫查詢 API 主動驗證付款結果。
 
 ### API
 | Method | Path | 認證 | 說明 |
@@ -135,16 +135,13 @@
 | POST | `/api/orders` | JWT | 從購物車建立訂單 |
 | GET | `/api/orders` | JWT | 我的訂單列表 |
 | GET | `/api/orders/:id` | JWT | 我的訂單詳情 |
-| PATCH | `/api/orders/:id/pay` | JWT | 模擬付款狀態轉換 |
+| POST | `/api/orders/:id/payment/ecpay/initiate` | JWT | 建立綠界付款參數 |
+| POST | `/api/orders/:id/payment/ecpay/verify` | JWT | 主動查詢綠界付款結果 |
 
 ### 請求欄位
 #### `POST /api/orders`
 - 必填：`recipientName`, `recipientEmail`, `recipientAddress`
 - 驗證：`recipientEmail` 必須為合法 email
-
-#### `PATCH /api/orders/:id/pay`
-- 必填：`action`
-- 可用值：`success`、`fail`
 
 ### 業務邏輯（建單 transaction）
 1. 驗證收件資料。
@@ -160,18 +157,23 @@
 7. 回傳訂單摘要（含 items）。
 
 ### 付款狀態機
-- 僅允許 `pending -> paid` 或 `pending -> failed`。
-- 若訂單不是 pending，再次付款會回 `INVALID_STATUS`。
+- 綠界付款查詢確認成功時：`pending -> paid`。
+- 查詢回傳明確失敗訊號時：`pending -> failed`。
+- 其餘查詢結果維持 `pending`，可持續重查。
+- 非 `pending` 訂單不可重新發起付款，會回 `INVALID_STATUS`。
 
 ### 錯誤碼與情境
 | 錯誤碼 | HTTP | 情境 |
 | --- | --- | --- |
 | `UNAUTHORIZED` | 401 | 未提供 JWT |
-| `VALIDATION_ERROR` | 400 | 收件資料缺失 / email 格式錯誤 / action 無效 |
+| `VALIDATION_ERROR` | 400 | 收件資料缺失 / email 格式錯誤 |
 | `CART_EMPTY` | 400 | 建單時購物車沒有項目 |
 | `STOCK_INSUFFICIENT` | 400 | 建單前檢查到庫存不足 |
 | `NOT_FOUND` | 404 | 查不到自己的訂單 |
-| `INVALID_STATUS` | 400 | 非 pending 訂單嘗試付款 |
+| `INVALID_STATUS` | 400 | 非 pending 訂單嘗試發起付款 |
+| `PAYMENT_NOT_INITIATED` | 400 | 尚未建立綠界交易即查詢付款 |
+| `PAYMENT_QUERY_FAILED` | 502 | 查詢綠界 API 失敗 |
+| `PAYMENT_AMOUNT_MISMATCH` | 409 | 綠界回傳金額與訂單金額不一致 |
 
 ---
 
@@ -270,7 +272,7 @@
 
 ### 重要 UI 行為
 - 購物車頁會顯示免運門檻提示（`500` 元）。
-- 訂單詳情頁有付款結果訊息區塊（success/failed/cancel）。
+- 訂單詳情頁支援綠界付款導流、返回後自動輪詢查詢與手動重查。
 - 後台訂單頁點擊列可開詳情 modal。
 
 ---
@@ -286,6 +288,9 @@
 | `STOCK_INSUFFICIENT` | 購物車或建單庫存不足 |
 | `CART_EMPTY` | 建單時購物車為空 |
 | `INVALID_STATUS` | 訂單狀態不允許付款轉換 |
+| `PAYMENT_NOT_INITIATED` | 尚未建立綠界交易即查詢付款 |
+| `PAYMENT_QUERY_FAILED` | 綠界查詢 API 失敗 |
+| `PAYMENT_AMOUNT_MISMATCH` | 綠界查詢結果金額與訂單不一致 |
 | `INTERNAL_ERROR` | 全域錯誤處理器捕捉到未預期錯誤 |
 
 ---

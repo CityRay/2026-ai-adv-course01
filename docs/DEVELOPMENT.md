@@ -107,10 +107,11 @@
 | `ADMIN_EMAIL` | seed 管理員帳號 | 否 | `admin@hexschool.com` |
 | `ADMIN_PASSWORD` | seed 管理員密碼 | 否 | `12345678` |
 | `NODE_ENV` | 控制 seed 密碼 hash 成本 | 否 | 非 test 時 bcrypt rounds = 10；test = 1 |
-| `ECPAY_MERCHANT_ID` | ECPay 預留參數 | 目前否 | `.env.example` 提供測試值 |
-| `ECPAY_HASH_KEY` | ECPay 預留參數 | 目前否 | `.env.example` 提供測試值 |
-| `ECPAY_HASH_IV` | ECPay 預留參數 | 目前否 | `.env.example` 提供測試值 |
-| `ECPAY_ENV` | ECPay 環境標記 | 目前否 | `staging` |
+| `ECPAY_MERCHANT_ID` | 綠界 MerchantID | 綠界付款流程需要 | `.env.example` 提供測試值 |
+| `ECPAY_HASH_KEY` | 綠界 HashKey（SHA256） | 綠界付款流程需要 | `.env.example` 提供測試值 |
+| `ECPAY_HASH_IV` | 綠界 HashIV（SHA256） | 綠界付款流程需要 | `.env.example` 提供測試值 |
+| `ECPAY_ENV` | 綠界環境標記 | 否 | `staging` |
+| `ECPAY_RETURN_URL` | 綠界伺服器通知 URL（本專案僅作必要參數） | 否 | `https://example.com/ecpay/notify` |
 
 ---
 

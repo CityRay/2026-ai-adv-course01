@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## 2026-04-16
+### Added
+- 新增綠界 AIO 信用卡付款串接：`POST /api/orders/:id/payment/ecpay/initiate`。
+- 新增本地端主動查詢付款驗證：`POST /api/orders/:id/payment/ecpay/verify`，以 QueryTradeInfo 更新訂單狀態。
+- 新增 ECPay service 模組（CheckMacValue、AIO 參數組裝、QueryTradeInfo 呼叫）。
+- 訂單資料表新增付款追蹤欄位：`payment_provider`、`merchant_trade_no`、`ecpay_trade_no`、`paid_at`、`payment_last_query_at`、`payment_last_result`、`payment_last_code`。
+
+### Changed
+- 移除模擬付款流程 `/api/orders/:id/pay`。
+- 訂單詳情頁改為「前往綠界付款 + 返回後自動輪詢查詢 + 手動重查」流程。
+- `.env.example` 增加 `ECPAY_RETURN_URL` 設定。
+
+### Verified
+- 擴充 `tests/orders.test.js`，涵蓋綠界付款初始化與查詢驗證流程（含 mock 外部 API）。
+
 ## 2026-04-15
 ### Added
 - 建立專案文件體系：

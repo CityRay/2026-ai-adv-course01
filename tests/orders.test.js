@@ -4,6 +4,17 @@ describe('Orders API', () => {
   let userToken;
   let productId;
   let orderId;
+  let merchantTradeNo;
+  let orderTotalAmount;
+  const originalFetch = global.fetch;
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  afterAll(() => {
+    global.fetch = originalFetch;
+  });
 
   beforeAll(async () => {
     // Register a user for order tests
@@ -43,6 +54,7 @@ describe('Orders API', () => {
     expect(Array.isArray(res.body.data.items)).toBe(true);
 
     orderId = res.body.data.id;
+    orderTotalAmount = res.body.data.total_amount;
   });
 
   it('should fail to create order with empty cart', async () => {
@@ -110,5 +122,58 @@ describe('Orders API', () => {
     expect(res.status).toBe(404);
     expect(res.body).toHaveProperty('data', null);
     expect(res.body).toHaveProperty('error');
+  });
+
+  it('should initiate ECPay payment payload for pending order', async () => {
+    const res = await request(app)
+      .post(`/api/orders/${orderId}/payment/ecpay/initiate`)
+      .set('Authorization', `Bearer ${userToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveProperty('error', null);
+    expect(res.body.data).toHaveProperty('provider', 'ecpay');
+    expect(res.body.data).toHaveProperty('method', 'POST');
+    expect(res.body.data).toHaveProperty('action');
+    expect(res.body.data).toHaveProperty('fields');
+    expect(res.body.data.fields).toHaveProperty('MerchantTradeNo');
+    expect(res.body.data.fields).toHaveProperty('CheckMacValue');
+
+    merchantTradeNo = res.body.data.fields.MerchantTradeNo;
+  });
+
+  it('should verify payment by querying ECPay and mark order as paid', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => [
+        'RtnCode=1',
+        'RtnMsg=paid',
+        `MerchantTradeNo=${merchantTradeNo}`,
+        'TradeNo=ECPAYTRADE12345',
+        `TradeAmt=${orderTotalAmount}`,
+        'TradeStatus=1',
+        'PaymentDate=2026/04/16+10:11:12',
+      ].join('&'),
+    });
+
+    const res = await request(app)
+      .post(`/api/orders/${orderId}/payment/ecpay/verify`)
+      .set('Authorization', `Bearer ${userToken}`);
+
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveProperty('error', null);
+    expect(res.body.data).toHaveProperty('status', 'paid');
+    expect(res.body.data).toHaveProperty('verification');
+    expect(res.body.data.verification).toHaveProperty('trade_no', 'ECPAYTRADE12345');
+  });
+
+  it('should reject initiating payment for non-pending order', async () => {
+    const res = await request(app)
+      .post(`/api/orders/${orderId}/payment/ecpay/initiate`)
+      .set('Authorization', `Bearer ${userToken}`);
+
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty('error', 'INVALID_STATUS');
   });
 });
