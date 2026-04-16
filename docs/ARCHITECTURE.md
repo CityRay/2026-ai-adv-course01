@@ -55,6 +55,7 @@
 | `app.js` | Express App 組裝：middleware、API routes、page routes、404、error handler |
 | `server.js` | 啟動程序與 `JWT_SECRET` 啟動前檢查 |
 | `src/database.js` | SQLite 連線、schema 建立、seed admin 與 seed products |
+| `src/services/ecpayService.js` | 綠界 AIO 參數組裝、CheckMacValue 計算、QueryTradeInfo 查詢 |
 | `swagger-config.js` | OpenAPI metadata 與 securitySchemes（bearerAuth + sessionId） |
 | `generate-openapi.js` | 透過 swagger-jsdoc 產生 `openapi.json` |
 | `vitest.config.js` | 測試全域設定、檔案執行順序、關閉並行 |
@@ -141,7 +142,7 @@
 | `auth.test.js` | 註冊/登入/profile |
 | `products.test.js` | 商品列表/分頁/詳情/404 |
 | `cart.test.js` | 訪客與登入模式購物車操作 |
-| `orders.test.js` | 建單、空車、授權、查詢 |
+| `orders.test.js` | 建單、空車、授權、綠界付款發起與主動查詢 |
 | `adminProducts.test.js` | 後台商品 CRUD 與授權檢查 |
 | `adminOrders.test.js` | 後台訂單列表、狀態篩選、詳情與授權 |
 
@@ -157,7 +158,7 @@
 | `/api/admin/orders` | `src/routes/adminOrderRoutes.js` | JWT + Admin | 後台訂單查詢 |
 | `/api/products` | `src/routes/productRoutes.js` | 無 | 前台商品查詢 |
 | `/api/cart` | `src/routes/cartRoutes.js` | JWT 或 `X-Session-Id` | 購物車 CRUD |
-| `/api/orders` | `src/routes/orderRoutes.js` | JWT | 建單、查單、付款模擬 |
+| `/api/orders` | `src/routes/orderRoutes.js` | JWT | 建單、查單、綠界付款發起與驗證 |
 | `/` | `src/routes/pageRoutes.js` | 前端 guard（JS） | 前台與後台頁面 |
 
 ### 4.2 端點級別總覽
@@ -312,6 +313,13 @@
 | `recipient_address` | TEXT | NOT NULL |
 | `total_amount` | INTEGER | NOT NULL |
 | `status` | TEXT | NOT NULL, default `pending`, CHECK in (`pending`,`paid`,`failed`) |
+| `payment_provider` | TEXT | nullable，付款服務代碼（目前為 `ecpay`） |
+| `merchant_trade_no` | TEXT | UNIQUE, nullable，綠界特店交易編號（QueryTradeInfo 主鍵） |
+| `ecpay_trade_no` | TEXT | nullable，綠界交易編號 |
+| `paid_at` | TEXT | nullable，付款成功時間 |
+| `payment_last_query_at` | TEXT | nullable，最後一次主動查詢時間 |
+| `payment_last_result` | TEXT | nullable，最近一次查詢結果（`paid`/`pending`/`failed`/`query_failed`） |
+| `payment_last_code` | TEXT | nullable，查詢代碼（`RtnCode` 或 `TradeStatus`） |
 | `created_at` | TEXT | NOT NULL, default `datetime('now')` |
 
 ### 8.6 `order_items`
@@ -345,9 +353,13 @@
 
 ### 9.3 綠界付款流程（本地主動查詢）
 1. 訂單詳情頁呼叫 `POST /api/orders/:id/payment/ecpay/initiate` 取得 AIO form 參數並導轉綠界。
+  - 後端固定送 `ChoosePayment=ALL`，由綠界付款頁提供信用卡、WebATM 等可用方式。
 2. 使用者付款後由 `ClientBackURL` 返回訂單頁。
 3. 前端呼叫 `POST /api/orders/:id/payment/ecpay/verify`，由後端向綠界 QueryTradeInfo 查詢並更新狀態。
-3. 僅 `pending` 可轉狀態；成功 -> `paid`，失敗 -> `failed`。
+4. 查詢狀態判定：
+  - `TradeStatus=1`：付款成功（且金額一致）-> `paid`
+  - `TradeStatus=0`：維持 `pending`，可繼續重查
+  - `RtnCode=0` 且訊息明確失敗：轉 `failed`
 
 ### 9.4 後台查詢流程
 1. 後台頁面先經 `Auth.requireAdmin()` 前端檢查。
@@ -358,7 +370,7 @@
 
 ## 10. 金流與第三方整合現況
 ### 10.1 金流現況
-- 已串接綠界 AIO（信用卡），並以本地主動查詢流程替代 Server Notify。
+- 已串接綠界 AIO（`ChoosePayment=ALL`），可在綠界頁面選擇信用卡、WebATM 等方式，並以本地主動查詢流程替代 Server Notify。
 - 付款查詢依賴 `.env` 中的 `ECPAY_*` 參數與 `ECPAY_RETURN_URL`。
 
 ### 10.2 第三方資源

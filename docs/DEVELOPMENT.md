@@ -113,6 +113,10 @@
 | `ECPAY_ENV` | 綠界環境標記 | 否 | `staging` |
 | `ECPAY_RETURN_URL` | 綠界伺服器通知 URL（本專案僅作必要參數） | 否 | `https://example.com/ecpay/notify` |
 
+### 7.1 綠界付款維護注意
+- `src/services/ecpayService.js` 目前固定 `ChoosePayment=ALL`，若未來要限制付款方式，請改此處並同步更新測試。
+- `src/routes/orderRoutes.js` 的付款成功判斷以 `TradeStatus` 為主（`TradeStatus=1` 才算成功）；不要只用 `RtnCode` 判斷。
+
 ---
 
 ## 8. JSDoc / OpenAPI 註解格式

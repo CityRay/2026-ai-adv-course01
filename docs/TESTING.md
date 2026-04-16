@@ -34,7 +34,7 @@ Auth / Orders / Admin 測試會觸發 `jwt.sign(...)`。
 | `tests/auth.test.js` | 註冊、重複註冊、登入、錯誤登入、profile | `setup.js` |
 | `tests/products.test.js` | 商品列表、分頁、詳情、404 | `setup.js` |
 | `tests/cart.test.js` | 訪客/登入雙模式購物車 CRUD | `setup.js` + products |
-| `tests/orders.test.js` | 建單、空車、授權、訂單查詢 | `setup.js` + cart |
+| `tests/orders.test.js` | 建單、空車、授權、訂單查詢、綠界付款發起與查詢驗證 | `setup.js` + cart |
 | `tests/adminProducts.test.js` | 管理員商品 CRUD 與授權拒絕 | `setup.js` |
 | `tests/adminOrders.test.js` | 管理員訂單列表、篩選、詳情 | `setup.js` + 建單流程 |
 
@@ -49,6 +49,11 @@ Auth / Orders / Admin 測試會觸發 `jwt.sign(...)`。
 4. `tests/orders.test.js`
 5. `tests/adminProducts.test.js`
 6. `tests/adminOrders.test.js`
+
+### 4.2 訂單付款驗證重點
+- `orders.test.js` 以 mock `global.fetch` 模擬綠界 `QueryTradeInfo/V5` 回應。
+- 成功判斷需覆蓋 `TradeStatus=1` 情境（即使沒有 `RtnCode` 也要能判定為成功）。
+- 發起付款需斷言 `ChoosePayment=ALL`，確保綠界頁面可顯示 WebATM 等可用方式。
 
 ### 4.1 為何固定順序
 - 專案使用同一個 SQLite 實體，測試會累積資料。
@@ -127,7 +132,7 @@ describe('Example API', () => {
 
 ---
 
-## 9. 目前測試狀態（2026-04-15）
+## 9. 目前測試狀態（2026-04-16）
 - 執行命令：`$env:JWT_SECRET='test-secret'; npm run test`
-- 結果：`6 test files / 32 tests` 全部通過。
+- 結果：`6 test files / 35 tests` 全部通過。
 - 若不設 `JWT_SECRET`：認證相關測試會失敗（此為環境前置，不是測試邏輯錯誤）。

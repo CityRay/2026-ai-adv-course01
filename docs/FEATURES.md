@@ -1,8 +1,9 @@
 # FEATURES
 
 > 狀態說明：  
-> `已完成` = 具備程式碼實作，且有對應測試涵蓋主要路徑。  
-> `已完成（有限制）` = 核心流程可用，但存在已知限制需後續優化。
+> `✅ 完成` = 具備程式碼實作，且有對應測試涵蓋主要路徑。  
+> `🚧 進行中` = 有部分實作，但流程或測試尚未完整。  
+> `✅ 完成（有限制）` = 核心流程可用，但存在已知限制需後續優化。
 
 ## 1. 使用者認證（Auth）
 **狀態：已完成**
@@ -122,12 +123,13 @@
 
 ---
 
-## 4. 訂單建立與綠界付款（本地主動查詢）
+## 4. 訂單建立與綠界付款（AIO ALL + 本地主動查詢）
 **狀態：已完成**
 
 ### 功能行為描述
 登入會員可從購物車建立訂單，系統在 transaction 內一次完成建單、明細寫入、扣庫存與清空購物車。  
-付款流程已串接綠界 AIO（信用卡一次付清）：先建立綠界付款參數並導轉付款頁，再由前端呼叫查詢 API 主動驗證付款結果。
+付款流程已串接綠界 AIO，後端固定以 `ChoosePayment=ALL` 建立綠界付款參數，使用者在綠界頁面可選擇信用卡、WebATM 等可用方式。  
+本機無法接收 Server Notify 時，前端會主動呼叫查詢 API 反覆確認訂單狀態。
 
 ### API
 | Method | Path | 認證 | 說明 |
@@ -143,6 +145,16 @@
 - 必填：`recipientName`, `recipientEmail`, `recipientAddress`
 - 驗證：`recipientEmail` 必須為合法 email
 
+#### `POST /api/orders/:id/payment/ecpay/initiate`
+- 無必填 body（由後端固定產生綠界 AIO 參數）
+- 後端送出重點欄位：
+  - `ChoosePayment=ALL`
+  - `ReturnURL` 取自 `ECPAY_RETURN_URL`
+  - `ClientBackURL` 指回 `/orders/:id?payment=returned`
+
+#### `POST /api/orders/:id/payment/ecpay/verify`
+- 無 body，使用訂單上的 `merchant_trade_no` 呼叫綠界 `QueryTradeInfo/V5`
+
 ### 業務邏輯（建單 transaction）
 1. 驗證收件資料。
 2. 讀取 `cart_items(user_id)` 與商品資訊。
@@ -157,9 +169,9 @@
 7. 回傳訂單摘要（含 items）。
 
 ### 付款狀態機
-- 綠界付款查詢確認成功時：`pending -> paid`。
-- 查詢回傳明確失敗訊號時：`pending -> failed`。
-- 其餘查詢結果維持 `pending`，可持續重查。
+- `TradeStatus=1` 且金額一致：`pending -> paid`。
+- `TradeStatus=0`：維持 `pending`（代表尚未確認付款完成，可持續重查）。
+- `RtnCode=0` 且 `RtnMsg` 為明確失敗訊息時：`pending -> failed`。
 - 非 `pending` 訂單不可重新發起付款，會回 `INVALID_STATUS`。
 
 ### 錯誤碼與情境
@@ -171,6 +183,7 @@
 | `STOCK_INSUFFICIENT` | 400 | 建單前檢查到庫存不足 |
 | `NOT_FOUND` | 404 | 查不到自己的訂單 |
 | `INVALID_STATUS` | 400 | 非 pending 訂單嘗試發起付款 |
+| `ORDER_ITEMS_EMPTY` | 400 | 訂單缺少商品明細，無法發起付款 |
 | `PAYMENT_NOT_INITIATED` | 400 | 尚未建立綠界交易即查詢付款 |
 | `PAYMENT_QUERY_FAILED` | 502 | 查詢綠界 API 失敗 |
 | `PAYMENT_AMOUNT_MISMATCH` | 409 | 綠界回傳金額與訂單金額不一致 |
@@ -298,9 +311,9 @@
 ## 9. 完成狀態總表
 | 功能 | 狀態 | 測試覆蓋 |
 | --- | --- | --- |
-| Auth API | 已完成 | `tests/auth.test.js` |
-| Products API | 已完成 | `tests/products.test.js` |
-| Cart API（雙模式） | 已完成 | `tests/cart.test.js` |
-| Orders API | 已完成 | `tests/orders.test.js` |
-| Admin Products API | 已完成（有限制） | `tests/adminProducts.test.js` |
-| Admin Orders API | 已完成 | `tests/adminOrders.test.js` |
+| Auth API | ✅ 完成 | `tests/auth.test.js` |
+| Products API | ✅ 完成 | `tests/products.test.js` |
+| Cart API（雙模式） | ✅ 完成 | `tests/cart.test.js` |
+| Orders API（含綠界主動查詢） | ✅ 完成 | `tests/orders.test.js` |
+| Admin Products API | ✅ 完成（有限制） | `tests/adminProducts.test.js` |
+| Admin Orders API | ✅ 完成 | `tests/adminOrders.test.js` |

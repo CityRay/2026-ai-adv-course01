@@ -3,6 +3,7 @@
 ## 項目介紹
 Flower Life 是一個花卉電商示範專案，提供前台購物流程（商品瀏覽、購物車、結帳、訂單查詢）與後台管理流程（商品管理、訂單查詢）。  
 專案採「同一個 Express 服務同時提供 API 與 EJS 頁面」，前端互動由 Vue 3（CDN）接管頁面內動態行為，資料儲存使用 SQLite。
+目前付款流程已串接綠界 AIO，結帳後由前端主動呼叫查詢 API 驗證付款狀態（不依賴本機 Server Notify）。
 
 ## 技術棧
 | 類別 | 技術 | 用途 |
@@ -27,6 +28,7 @@ Copy-Item .env.example .env
 請編輯 `.env`，至少設定：
 - `JWT_SECRET`（必填）
 - 需要自訂管理員帳密時：`ADMIN_EMAIL`、`ADMIN_PASSWORD`
+- 啟用綠界付款時建議設定：`ECPAY_MERCHANT_ID`、`ECPAY_HASH_KEY`、`ECPAY_HASH_IV`、`ECPAY_RETURN_URL`
 
 啟動開發（建議兩個終端）：
 ```powershell
